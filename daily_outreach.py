@@ -23,10 +23,10 @@ CITIES = [
     "Chennai", "Hyderabad", "Vancouver", "Berlin", "Amsterdam"
 ]
 CATEGORIES = [
-    "dental clinic", "real estate", "hotel",
+    "dental clinic", "dentist", "hotel",
     "accounting", "gym", "marketing agency"
 ]
-ALL_QUERIES = [f"{cat} in {city}" for cat in CATEGORIES for city in CITIES]
+ALL_QUERIES = [f"{cat} in {city}" for city in CITIES for cat in CATEGORIES]
 
 def has_valid_mx(email):
     domain = email.split("@")[-1].lower()
@@ -79,7 +79,7 @@ rotated_queries = ALL_QUERIES[start_idx:] + ALL_QUERIES[:start_idx]
 new_leads = []
 TARGET_DAILY = 15
 
-for query in rotated_queries[:15]:
+for query in rotated_queries[:40]:
     if len(new_leads) >= TARGET_DAILY:
         break
     print(f"Searching: {query}")
