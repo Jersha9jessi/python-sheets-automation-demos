@@ -23,12 +23,20 @@ CITIES = [
     "Chennai", "Hyderabad", "Vancouver", "Berlin", "Amsterdam"
 ]
 CATEGORIES = [
-    "dental clinic", "dentist", "hotel",
+    "dental clinic", "dentist", "law firm",
     "accounting", "gym", "marketing agency"
 ]
 ALL_QUERIES = [f"{cat} in {city}" for city in CITIES for cat in CATEGORIES]
 
 def has_valid_mx(email):
+    local = email.split("@")[0].lower()
+    skip_prefixes = (
+        "book", "booking", "bookings", "reservation", "reservations",
+        "noreply", "no-reply", "donotreply", "support", "help",
+        "careers", "jobs", "hr", "privacy", "legal", "webmaster"
+    )
+    if any(local == p or local.startswith(p + ".") or "reservation" in local or "booking" in local for p in skip_prefixes):
+        return False
     domain = email.split("@")[-1].lower()
     bad_domains = ("example.com", "sentry.io", "wixpress.com", "domain.com", "email.com", "godaddy.com")
     if any(b in domain for b in bad_domains) or domain.endswith((".png", ".jpg", ".webp", ".js", ".css")):
