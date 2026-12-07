@@ -34,7 +34,9 @@ def has_valid_mx(email):
     if any(b in domain for b in bad_domains) or domain.endswith((".png", ".jpg", ".webp", ".js", ".css")):
         return False
     try:
-        dns.resolver.resolve(domain, "MX", lifetime=4)
+        r = dns.resolver.Resolver(configure=False)
+        r.nameservers = ["8.8.8.8", "1.1.1.1"]
+        r.resolve(domain, "MX", lifetime=4)
         return True
     except Exception:
         return False
