@@ -16,28 +16,21 @@ APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "")
 HEADERS = {"User-Agent": "AmudalaOutreachBot/1.0 (jerusha9jessi@gmail.com)"}
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 
-SEARCH_ROTATION = [
-    "marketing agency in Bengaluru",
-    "digital agency in Mumbai",
-    "marketing agency in London",
-    "digital agency in Dubai",
-    "marketing agency in Toronto",
-    "advertising agency in Delhi",
-    "software company in Pune",
-    "marketing agency in New York",
-    "advertising agency in Sydney",
-    "digital agency in Singapore",
-    "marketing agency in Chennai",
-    "digital agency in Manchester",
-    "marketing agency in Austin",
-    "marketing agency in Melbourne",
-    "advertising agency in Vancouver",
-    "web design in Hyderabad",
+CITIES = [
+    "London", "Toronto", "Sydney", "Dubai", "New York",
+    "Bengaluru", "Mumbai", "Singapore", "Melbourne", "Austin",
+    "Chicago", "Manchester", "Dublin", "Pune", "Delhi",
+    "Chennai", "Hyderabad", "Vancouver", "Berlin", "Amsterdam"
 ]
+CATEGORIES = [
+    "dental clinic", "real estate", "hotel",
+    "accounting", "gym", "marketing agency"
+]
+ALL_QUERIES = [f"{cat} in {city}" for cat in CATEGORIES for city in CITIES]
 
 def has_valid_mx(email):
     domain = email.split("@")[-1].lower()
-    bad_domains = ("example.com", "sentry.io", "wixpress.com", "domain.com", "email.com")
+    bad_domains = ("example.com", "sentry.io", "wixpress.com", "domain.com", "email.com", "godaddy.com")
     if any(b in domain for b in bad_domains) or domain.endswith((".png", ".jpg", ".webp", ".js", ".css")):
         return False
     try:
@@ -51,7 +44,7 @@ def find_website_email(url):
         url = "https://" + url
     candidates = set()
     try:
-        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
         candidates.update(EMAIL_RE.findall(res.text))
         soup = BeautifulSoup(res.text, "html.parser")
         for a in soup.find_all("a", href=True):
@@ -60,7 +53,7 @@ def find_website_email(url):
                 candidates.add(h.replace("mailto:", "").split("?")[0].strip())
             elif "contact" in h and not h.startswith(("mailto:", "tel:")):
                 try:
-                    c_res = requests.get(urljoin(url, a["href"]), headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
+                    c_res = requests.get(urljoin(url, a["href"]), headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
                     candidates.update(EMAIL_RE.findall(c_res.text))
                     break
                 except Exception:
@@ -80,25 +73,24 @@ ws = client.open("Ad_Metrics_Demo").worksheet("Outreach_Leads")
 existing_rows = ws.get_all_records()
 seen_emails = {str(r.get("Email", "")).lower().strip() for r in existing_rows}
 
-start_idx = datetime.now().timetuple().tm_yday % len(SEARCH_ROTATION)
-rotated_queries = SEARCH_ROTATION[start_idx:] + SEARCH_ROTATION[:start_idx]
+start_idx = (datetime.now().timetuple().tm_yday * 5) % len(ALL_QUERIES)
+rotated_queries = ALL_QUERIES[start_idx:] + ALL_QUERIES[:start_idx]
 
 new_leads = []
 TARGET_DAILY = 15
 
-for query in rotated_queries:
+for query in rotated_queries[:15]:
     if len(new_leads) >= TARGET_DAILY:
         break
     print(f"Searching: {query}")
     try:
         osm_res = requests.get(
             "https://nominatim.openstreetmap.org/search",
-            params={"q": query, "format": "json", "extratags": 1, "namedetails": 1, "limit": 50},
+            params={"q": query, "format": "json", "extratags": 1, "namedetails": 1, "limit": 40},
             headers=HEADERS,
-            timeout=20
+            timeout=15
         ).json()
-    except Exception as e:
-        print(f"Skip query {query}: {e}")
+    except Exception:
         continue
 
     for item in osm_res:
@@ -113,7 +105,7 @@ for query in rotated_queries:
         if email and email not in seen_emails:
             seen_emails.add(email)
             new_leads.append({"name": name, "email": email})
-            print(f"Verified lead ({len(new_leads)}/{TARGET_DAILY}): {name} -> {email}")
+            print(f"Verified ({len(new_leads)}/{TARGET_DAILY}): {name} -> {email}")
     time.sleep(1)
 
 if new_leads and APP_PASSWORD:
@@ -123,16 +115,16 @@ if new_leads and APP_PASSWORD:
         msg = EmailMessage()
         msg["From"] = f"Amudala Ramesh <{GMAIL_USER}>"
         msg["To"] = lead["email"]
-        msg["Subject"] = f"Quick automation idea for {lead['name']}"
+        msg["Subject"] = f"Quick spreadsheet & data automation idea for {lead['name']}"
         msg.set_content(f"""Hi {lead['name']} Team,
 
-Do you still spend manual hours each week updating client spreadsheets or pulling web/ad data into Google Sheets?
+Do you or your staff still spend manual hours each week updating Excel/Google Sheets, cleaning leads, or tracking competitor pricing online?
 
-I build lightweight Python & Google Sheets automations that run daily in the cloud—no expensive SaaS tools needed.
+I build lightweight Python automations that extract web/report data and update your Google Sheets automatically every morning—no expensive software subscriptions needed.
 
 Live demo & code: https://github.com/Jersha9jessi/python-sheets-automation-demos
 
-Send me any sample CSV or website and I'll build a free 1-tab prototype for {lead['name']} in 24 hours.
+If you share any repetitive spreadsheet or data task you want automated, I'll build a free 1-tab working sample for {lead['name']} in 24 hours.
 
 Best regards,
 Amudala Ramesh
