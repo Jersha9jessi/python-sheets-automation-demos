@@ -19,13 +19,19 @@ EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 SEARCH_ROTATION = [
     "marketing agency in Bengaluru",
     "digital agency in Mumbai",
-    "software company in Pune",
-    "marketing agency in Delhi",
-    "advertising agency in Chennai",
     "marketing agency in London",
     "digital agency in Dubai",
     "marketing agency in Toronto",
+    "advertising agency in Delhi",
+    "software company in Pune",
+    "marketing agency in New York",
     "advertising agency in Sydney",
+    "digital agency in Singapore",
+    "marketing agency in Chennai",
+    "digital agency in Manchester",
+    "marketing agency in Austin",
+    "marketing agency in Melbourne",
+    "advertising agency in Vancouver",
     "web design in Hyderabad",
 ]
 
@@ -45,7 +51,7 @@ def find_website_email(url):
         url = "https://" + url
     candidates = set()
     try:
-        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
         candidates.update(EMAIL_RE.findall(res.text))
         soup = BeautifulSoup(res.text, "html.parser")
         for a in soup.find_all("a", href=True):
@@ -54,7 +60,7 @@ def find_website_email(url):
                 candidates.add(h.replace("mailto:", "").split("?")[0].strip())
             elif "contact" in h and not h.startswith(("mailto:", "tel:")):
                 try:
-                    c_res = requests.get(urljoin(url, a["href"]), headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+                    c_res = requests.get(urljoin(url, a["href"]), headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
                     candidates.update(EMAIL_RE.findall(c_res.text))
                     break
                 except Exception:
@@ -74,31 +80,41 @@ ws = client.open("Ad_Metrics_Demo").worksheet("Outreach_Leads")
 existing_rows = ws.get_all_records()
 seen_emails = {str(r.get("Email", "")).lower().strip() for r in existing_rows}
 
-day_idx = datetime.now().timetuple().tm_yday % len(SEARCH_ROTATION)
-query = SEARCH_ROTATION[day_idx]
-print(f"Searching: {query}")
-
-osm_res = requests.get(
-    "https://nominatim.openstreetmap.org/search",
-    params={"q": query, "format": "json", "extratags": 1, "namedetails": 1, "limit": 40},
-    headers=HEADERS,
-    timeout=20
-).json()
+start_idx = datetime.now().timetuple().tm_yday % len(SEARCH_ROTATION)
+rotated_queries = SEARCH_ROTATION[start_idx:] + SEARCH_ROTATION[:start_idx]
 
 new_leads = []
-for item in osm_res:
-    if len(new_leads) >= 20:
+TARGET_DAILY = 15
+
+for query in rotated_queries:
+    if len(new_leads) >= TARGET_DAILY:
         break
-    extratags = item.get("extratags") or {}
-    website = extratags.get("website") or extratags.get("contact:website")
-    if not website:
+    print(f"Searching: {query}")
+    try:
+        osm_res = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={"q": query, "format": "json", "extratags": 1, "namedetails": 1, "limit": 50},
+            headers=HEADERS,
+            timeout=20
+        ).json()
+    except Exception as e:
+        print(f"Skip query {query}: {e}")
         continue
-    name = (item.get("namedetails") or {}).get("name") or item.get("display_name", "").split(",")[0].strip()
-    email = find_website_email(website)
-    if email and email not in seen_emails:
-        seen_emails.add(email)
-        new_leads.append({"name": name, "email": email})
-        print(f"Verified lead: {name} -> {email}")
+
+    for item in osm_res:
+        if len(new_leads) >= TARGET_DAILY:
+            break
+        extratags = item.get("extratags") or {}
+        website = extratags.get("website") or extratags.get("contact:website")
+        if not website:
+            continue
+        name = (item.get("namedetails") or {}).get("name") or item.get("display_name", "").split(",")[0].strip()
+        email = find_website_email(website)
+        if email and email not in seen_emails:
+            seen_emails.add(email)
+            new_leads.append({"name": name, "email": email})
+            print(f"Verified lead ({len(new_leads)}/{TARGET_DAILY}): {name} -> {email}")
+    time.sleep(1)
 
 if new_leads and APP_PASSWORD:
     imap = imaplib.IMAP4_SSL("imap.gmail.com")
@@ -128,4 +144,4 @@ Python Web Scraping & Data Automation Developer
     imap.logout()
     print(f"Created {len(new_leads)} verified Gmail drafts!")
 else:
-    print(f"Found {len(new_leads)} new leads (check GMAIL_APP_PASSWORD if 0 drafts).")
+    print(f"Found {len(new_leads)} new leads.")
